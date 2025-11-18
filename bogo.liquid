@@ -1,0 +1,128 @@
+<section class="bogo-offer-section">
+  <div>
+    {% if section.settings.banner_image != blank %}
+      <div class="bogo-banner">
+        <img
+          src="{{ section.settings.banner_image | img_url: 'master' }}"
+          alt="{{ section.settings.banner_alt_text }}"
+          class="bogo-banner-img"
+          width=""
+          height=""
+        >
+        {% if section.settings.banner_heading != blank %}
+          <h1 class="bogo-banner-heading">{{ section.settings.banner_heading }}</h1>
+        {% endif %}
+        {% if section.settings.banner_subheading != blank %}
+          <p class="bogo-banner-subheading">{{ section.settings.banner_subheading }}</p>
+        {% endif %}
+        {% if section.settings.button_text != blank %}
+          <a
+            href="{{ section.settings.button_link }}"
+            class="bogo-cta"
+          >
+            {{- section.settings.button_text -}}
+          </a>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="bogo-products-grid">
+      {% assign bogo_collection = collections[section.settings.collection_handle] %}
+      {% if bogo_collection and bogo_collection.products_count > 0 %}
+        {% for product in bogo_collection.products limit: section.settings.products_to_show %}
+          <div class="bogo-product-card">
+            <img
+              src="{{ product.featured_image | img_url: '400x' }}"
+              alt="{{ product.title }}"
+              class="bogo-product-image"
+              width=""
+              height=""
+            >
+            <h3 class="bogo-product-title">{{ product.title }}</h3>
+            <div class="price">
+              <span class="bogo-product-price">{{ product.price | money }}</span>
+            </div>
+            <form action="/cart/add" method="post">
+              <input type="hidden" name="id" value="{{ product.variants.first.id }}">
+              <button type="submit" class="bogo-add-to-cart">Add to Bundle</button>
+            </form>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="bogo-no-items">No items available for this offer right now. Please check back later.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.bogo-product-card form').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(form);
+        const variantId = formData.get('id');
+
+        try {
+          await fetch('/cart/add.js', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: [{ id: variantId, quantity: 1 }] }),
+          });
+          const sectionId = 'cart-drawer';
+          const drawerRes = await fetch(`/cart?section_id=${sectionId}`);
+          const drawerHTML = await drawerRes.text();
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(drawerHTML, 'text/html');
+          const updatedCartItems = doc.querySelector('[data-minimog-cart-items]');
+          const updatedCartFooter = doc.querySelector('[data-minimog-cart-discounts]');
+          const updatedSubtotal = doc.querySelector('[data-cart-subtotal]');
+          const updatedGiftWrapping = doc.querySelector('[data-minimog-gift-wrapping]');
+
+          const cartDrawer = document.querySelector('m-cart-drawer');
+          if (cartDrawer) {
+            const drawerItems = cartDrawer.querySelector('[data-minimog-cart-items]');
+            const drawerDiscount = cartDrawer.querySelector('[data-minimog-cart-discounts]');
+            const drawerSubtotal = cartDrawer.querySelector('[data-cart-subtotal]');
+            const drawerGift = cartDrawer.querySelector('[data-minimog-gift-wrapping]');
+
+            if (drawerItems) drawerItems.innerHTML = updatedCartItems.innerHTML;
+            if (drawerDiscount) drawerDiscount.innerHTML = updatedCartFooter.innerHTML;
+            if (drawerSubtotal) drawerSubtotal.innerHTML = updatedSubtotal.innerHTML;
+            if (drawerGift) drawerGift.innerHTML = updatedGiftWrapping.innerHTML;
+
+            cartDrawer.classList.add('m-cart-drawer--active');
+            const drawerInner = cartDrawer.querySelector('.m-cart-drawer__inner');
+            drawerInner.style.setProperty('--translate-x', '0');
+            cartDrawer.style.setProperty('--m-bg-opacity', '0.5');
+            document.documentElement.classList.add('prevent-scroll');
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      });
+    });
+  });
+</script>
+
+{% schema %}
+{
+  "name": "BOGO Offer Section",
+  "settings": [
+    { "type": "image_picker", "id": "banner_image", "label": "Banner Image" },
+    { "type": "text", "id": "banner_alt_text", "label": "Banner Alt Text", "default": "Buy One Get One Free" },
+    { "type": "text", "id": "banner_heading", "label": "Banner Heading", "default": "Buy One Get One Free!" },
+    {
+      "type": "text",
+      "id": "banner_subheading",
+      "label": "Banner Subheading",
+      "default": "Choose your favorite item and get another absolutely free."
+    },
+    { "type": "url", "id": "button_link", "label": "Button Link" },
+    { "type": "text", "id": "button_text", "label": "Button Text", "default": "Shop Offer" },
+    { "type": "collection", "id": "collection_handle", "label": "Collection for Offer" },
+    { "type": "number", "id": "products_to_show", "label": "Number of products to show", "default": 4 }
+  ],
+  "presets": [{ "name": "BOGO Offer Page", "category": "Offer" }]
+}
+{% endschema %}
